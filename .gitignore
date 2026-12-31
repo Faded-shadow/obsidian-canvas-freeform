@@ -1,0 +1,6 @@
+node_modules/
+main.js
+.tools/
+.playwright-mcp/
+*.log
+.agy-codex/

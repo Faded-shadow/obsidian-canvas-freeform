@@ -1,0 +1,24 @@
+{
+  "name": "obsidian-canvas-freeform",
+  "version": "1.0.0",
+  "description": "Freeform-style touch and trackpad enhancements for Obsidian Canvas",
+  "main": "main.js",
+  "type": "module",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc --noEmit && node esbuild.config.mjs production",
+    "test": "vitest run",
+    "check:arch": "node scripts/check-architecture.mjs",
+    "check": "npm test && npm run check:arch && npm run build"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "esbuild": "^0.28.2",
+    "obsidian": "^1.14.4",
+    "playwright-core": "^1.64.1",
+    "tslib": "^2.8.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}
