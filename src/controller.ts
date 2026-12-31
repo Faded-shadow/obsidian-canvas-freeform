@@ -71,10 +71,10 @@ export class Controller implements GestureHost, DrawControllerHost {
     this.breadcrumb = new AtlasBreadcrumb(this.root, plugin, view);
     this.summaryCards = new SummaryCardManager(plugin, this.canvas, this.root, this.scope);
     this.sceneBar = new SceneBar(this.root, plugin, view);
-    const self = this;
+    const isDrawing = () => !!this.draw;
     this.mainToolbar = new MainToolbar({
       app: this.app, root: this.root, canvas: this.canvas, view: this.view, plugin: this.plugin,
-      get isDrawing() { return !!self.draw; },
+      get isDrawing() { return isDrawing(); },
       tool: () => this.tool(), layoutLocked: () => this.isLayoutLocked,
       toggleLayoutLock: () => this.toggleLayoutLock(), toggleTool: () => this.toggleTool(),
       addSticky: () => this.addSticky(), openShapePicker: (el, cb) => this.selectionBar.openShapePicker(el, cb),

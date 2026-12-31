@@ -8,7 +8,7 @@ import { appendCanvasPayload, assertCanvasPath, createEmptyCanvasDocument, hasNo
 import { DEFAULT_SETTINGS, type Settings, normalizePluginState, renameScenePath, deleteScenePath } from "./core/state-model";
 import { createLifecycleScope } from "./core/lifecycle-scope";
 import { clamp } from "./core/geometry";
-import { patchEdgePrototype, syncDecorations } from "./decorations";
+import { type EdgeProto, patchEdgePrototype, syncDecorations } from "./decorations";
 import { Scene, sceneZoom } from "./core/scenes";
 import {
   type CanvasFreeformHost,
@@ -228,7 +228,7 @@ export default class CanvasFreeformPlugin extends Plugin implements CanvasFreefo
     if (this.unpatchEdges) return;
     const edge: CanvasEdge | undefined = canvas.edges.values().next().value;
     if (!edge) return;
-    this.unpatchEdges = patchEdgePrototype(Object.getPrototypeOf(edge));
+    this.unpatchEdges = patchEdgePrototype(Object.getPrototypeOf(edge) as EdgeProto);
     for (const ctl of this.controllers.values()) for (const e of ctl.canvas.edges.values()) if (e.unknownData?.cpPath) e.render();
   }
 
@@ -268,7 +268,7 @@ export default class CanvasFreeformPlugin extends Plugin implements CanvasFreefo
       return view.file?.path === file.path;
     });
     if (existing) {
-      this.app.workspace.revealLeaf(existing);
+      await this.app.workspace.revealLeaf(existing);
       this.attachAll();
       return existing;
     }
@@ -357,7 +357,7 @@ export default class CanvasFreeformPlugin extends Plugin implements CanvasFreefo
     if (openLeaf) {
       const view = openLeaf.view as CanvasView;
       this.importDocument(view.canvas, merged.doc);
-      if (focus) this.app.workspace.revealLeaf(openLeaf);
+      if (focus) await this.app.workspace.revealLeaf(openLeaf);
     } else {
       if (focus) await this.openOrRevealCanvasLeaf(file);
     }

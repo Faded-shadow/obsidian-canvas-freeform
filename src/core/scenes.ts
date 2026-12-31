@@ -19,7 +19,7 @@ function isScene(value: unknown): value is Scene {
 }
 
 export function sanitizeScenes(value: unknown): Record<string, Scene[]> {
-  const scenes: Record<string, Scene[]> = Object.create(null);
+  const scenes = Object.create(null) as Record<string, Scene[]>;
   if (!value || typeof value !== "object" || Array.isArray(value)) return scenes;
   for (const [path, list] of Object.entries(value)) {
     if (Array.isArray(list)) scenes[path] = list.filter(isScene);

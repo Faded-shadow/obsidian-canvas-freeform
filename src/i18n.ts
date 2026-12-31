@@ -176,7 +176,7 @@ export function t(key: I18nKey): string {
     try {
       code = getLanguage();
     } catch {
-      try { code = localStorage.getItem("language") ?? "en"; } catch { code = "en"; }
+      code = "en";
     }
     lang = code.startsWith("zh") ? zh : en;
   }

@@ -58,7 +58,7 @@ export function normalizePluginState(raw: unknown): { settings: Settings; scenes
 
 export function deleteScenePath(scenes: Scenes, path: string): Scenes {
   if (!Object.prototype.hasOwnProperty.call(scenes, path)) return scenes;
-  const next: Scenes = Object.assign(Object.create(null), scenes);
+  const next = Object.assign(Object.create(null) as Scenes, scenes);
   delete next[path];
   return next;
 }

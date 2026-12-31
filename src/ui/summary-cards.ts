@@ -302,7 +302,7 @@ export class SummaryCardManager {
     cancelBtn.addEventListener("click", closeEditor);
     saveBtn.addEventListener("click", () => void commit());
     area.addEventListener("keydown", (e) => {
-      if (e.isComposing || e.keyCode === 229) return;
+      if (e.isComposing) return;
       e.stopPropagation();
       if (e.key === "Escape") { e.preventDefault(); closeEditor(); return; }
       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void commit(); }

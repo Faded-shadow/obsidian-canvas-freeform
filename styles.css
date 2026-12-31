@@ -1061,3 +1061,8 @@
   color: var(--text-muted);
   word-break: break-word;
 }
+
+.cp-summary-textarea {
+  width: 100%;
+  min-height: 76px;
+}

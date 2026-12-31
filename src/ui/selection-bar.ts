@@ -177,11 +177,11 @@ export class SelectionBar {
       }
       if (nodes.length === 1) {
         const n = nodes[0];
-        if (n.unknownData?.cpDrawing && isSvgFile(n.file)) iconButton(bar, { icon: "pencil-line", label: t("editDrawing"), onClick: () => this.host.enterDraw(n) });
+        if (n.unknownData?.cpDrawing && isSvgFile(n.file)) iconButton(bar, { icon: "pencil-line", label: t("editDrawing"), onClick: () => void this.host.enterDraw(n) });
         else if (nodeType(n) === "text" || (nodeType(n) === "file" && n.file?.extension === "md"))
           iconButton(bar, { icon: "pencil", label: t("edit"), onClick: () => this.host.onNodeActivate(n) });
         if (n.file) {
-          iconButton(bar, { icon: "external-link", label: t("open"), onClick: () => this.host.plugin.app.workspace.getLeaf("tab").openFile(n.file!) });
+          iconButton(bar, { icon: "external-link", label: t("open"), onClick: () => void this.host.plugin.app.workspace.getLeaf("tab").openFile(n.file!) });
           if (this.host.plugin.hasSpatialAtlas() && (n.file.extension === "md" || n.file.extension === "canvas")) {
             const targetPath = n.file.path;
             iconButton(bar, { icon: "map-pin", label: t("locateInAtlas"), onClick: () => void this.host.plugin.revealInSpatialAtlas(targetPath) });

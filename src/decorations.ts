@@ -3,7 +3,7 @@ import { buildEdgePath, EdgePathStyle } from "./core/edge-path";
 import { sideAnchor } from "./core/geometry";
 import { ShapeKind, SHAPES, shapeElementSpec } from "./core/shapes";
 
-type EdgeProto = { updatePath(this: CanvasEdge): void };
+export type EdgeProto = { updatePath(this: CanvasEdge): void };
 
 /** Draws straight/elbow lines for edges that carry `cpPath`. Returns an uninstaller. */
 export function patchEdgePrototype(proto: EdgeProto): () => void {

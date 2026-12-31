@@ -68,7 +68,7 @@ export class KeyboardShortcuts {
 
     // P0: Continuous mind-map combos even while inline-editing a single text card (Tab -> child, Ctrl+Enter -> sibling)
     const editingNodes = [...canvas.nodes.values()].filter((n) => n.isEditing);
-    if (editingNodes.length === 1 && !canvas.readonly && !ev.isComposing && ev.keyCode !== 229) {
+    if (editingNodes.length === 1 && !canvas.readonly && !ev.isComposing) {
       const ed = editingNodes[0];
       if (!ev.altKey && ((mod && !ev.shiftKey && ev.key === "Enter") || (!mod && !ev.shiftKey && ev.key === "Tab" && !target?.closest(".cm-active.HyperMD-list-line")))) {
         ev.preventDefault();

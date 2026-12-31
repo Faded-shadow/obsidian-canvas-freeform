@@ -52,8 +52,6 @@ export class SummaryEditModal extends Modal {
       cls: "cp-summary-textarea",
       attr: { placeholder: t("summaryPlaceholder"), rows: "3" },
     });
-    area.style.width = "100%";
-    area.style.minHeight = "76px";
     area.value = this.value;
     area.addEventListener("input", () => { this.value = area.value; });
     area.addEventListener("keydown", (e) => {

@@ -97,7 +97,7 @@ export class CanvasFreeformSettingTab extends PluginSettingTab {
       .setName(t("settingsTrackpadPanGain"))
       .setDesc(t("settingsTrackpadPanGainDesc"))
       .addSlider((sl) =>
-        sl.setLimits(0.45, 1.4, 0.05).setValue(s.trackpadPanGain).setDynamicTooltip().onChange((v) => ((s.trackpadPanGain = v), save())),
+        sl.setLimits(0.45, 1.4, 0.05).setValue(s.trackpadPanGain).onChange((v) => ((s.trackpadPanGain = v), save())),
       );
     new Setting(el)
       .setName(t("settingsSummaryCardMode"))

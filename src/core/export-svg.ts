@@ -78,7 +78,7 @@ export const plainText = (md: string): string =>
   md
     .replace(/^#{1,6}\s+/gm, "")
     .replace(/(\*\*|__|\*|_|~~|`)/g, "")
-    .replace(/!?\[\[([^\]|]+)(\|([^\]]+))?\]\]/g, (_, a, __, b) => b ?? a)
+    .replace(/!?\[\[([^\]|]+)(\|([^\]]+))?\]\]/g, (_, a: string, __: string, b?: string) => b ?? a)
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .trim();
 

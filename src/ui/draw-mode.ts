@@ -131,16 +131,17 @@ export class DrawMode {
     divider(this.bar);
     this.buttons.set("finger", iconButton(this.bar, {
       icon: "pointer", label: t("fingerDraw"),
-      onClick: async () => {
+      onClick: () => {
         this.ctrl.plugin.settings.fingerDraw = !this.ctrl.plugin.settings.fingerDraw;
-        await this.ctrl.plugin.saveSettings();
-        if (this.scope.isAlive()) this.updateBar();
+        void this.ctrl.plugin.saveSettings().then(() => {
+          if (this.scope.isAlive()) this.updateBar();
+        });
       },
     }));
     this.buttons.set("undo", iconButton(this.bar, { icon: "undo-2", label: t("undo"), onClick: () => this.undo() }));
     divider(this.bar);
-    iconButton(this.bar, { icon: "x", label: t("cancel"), onClick: () => this.ctrl.exitDraw(false) });
-    iconButton(this.bar, { icon: "check", label: t("done"), cls: "mod-cta", onClick: () => this.ctrl.exitDraw(true) });
+    iconButton(this.bar, { icon: "x", label: t("cancel"), onClick: () => void this.ctrl.exitDraw(false) });
+    iconButton(this.bar, { icon: "check", label: t("done"), cls: "mod-cta", onClick: () => void this.ctrl.exitDraw(true) });
     this.updateBar();
   }
 

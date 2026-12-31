@@ -35,13 +35,12 @@ Freeform-style touch, trackpad, and lightweight whiteboarding enhancements for *
 
 ## Installation
 
-### From Obsidian Community Plugins (Coming soon / pending store review)
-1. Open **Settings → Community plugins → Browse**.
-2. Search for **Canvas Freeform**, then click **Install** and **Enable**.
+### From Obsidian Community Plugins
+Once approved in the directory, open **Settings → Community plugins → Browse**, search for **Canvas Freeform**, then click **Install** and **Enable**.
 
 ### Manual Installation
 1. Download `main.js`, `manifest.json`, and `styles.css` from the latest GitHub Release.
-2. Copy them into `<your-vault>/.obsidian/plugins/canvas-freeform/`.
+2. Copy them into your vault's `.obsidian/plugins/canvas-freeform/` folder.
 3. Reload Obsidian and enable **Canvas Freeform**.
 
 ## Building from Source

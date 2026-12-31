@@ -30,6 +30,6 @@ export function createLifecycleScope(parent?: LifecycleScope): LifecycleScope {
       if (errors.length) throw new AggregateError(errors, "Lifecycle cleanup failed");
     },
   };
-  if (parent) scope.onDispose(parent.onDispose(scope.dispose));
+  if (parent) scope.onDispose(parent.onDispose(() => scope.dispose()));
   return scope;
 }
