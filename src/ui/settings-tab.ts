@@ -1,24 +1,19 @@
-import { App, Platform, Plugin, PluginSettingTab, Setting } from "obsidian";
+import { App, Platform, Plugin, PluginSettingTab, Setting, type SettingDefinitionItem } from "obsidian";
 import {
   ACTIVE_TRACKPAD_PRESETS,
   normalizeTrackpadFeelPreset,
-  type ActiveTrackpadPreset,
   type WheelNavigationMode,
 } from "@spatial-atlas/engine";
 import type { SummaryFallbackMode, SummaryFieldPreset, SummarySourceMode } from "../core/summary-source";
-import { t, type I18nKey } from "../i18n";
+import { t } from "../i18n";
 import type { CanvasFreeformHost } from "../plugin-contract";
 import { icon } from "./dom";
-
-const FEEL_LABELS: Record<ActiveTrackpadPreset, I18nKey> = {
-  "pg-linear-calm": "feel-pg-linear-calm",
-  "pg-linear-mac": "feel-pg-linear-mac",
-  "arch-damped": "feel-arch-damped",
-  "pg-flight": "feel-pg-flight",
-  native: "feel-native",
-};
-
-const STANDARD_SUMMARY_FIELDS = ["summary", "description", "brief", "abstract", "tldr"] as const;
+import {
+  buildSettingDefinitions,
+  FEEL_LABELS,
+  STANDARD_SUMMARY_FIELDS,
+  type SettingKey,
+} from "./settings-definitions";
 
 export class CanvasFreeformSettingTab extends PluginSettingTab {
   private readonly host: CanvasFreeformHost;
@@ -38,6 +33,45 @@ export class CanvasFreeformSettingTab extends PluginSettingTab {
     this.containerEl.empty();
   }
 
+  getSettingDefinitions(): SettingDefinitionItem<SettingKey>[] {
+    return buildSettingDefinitions(this.host.settings);
+  }
+
+  getControlValue(key: string): unknown {
+    const s = this.host.settings;
+    if (key === "trackpadFeelPreset") return normalizeTrackpadFeelPreset(s.trackpadFeelPreset);
+    if (key === "summaryFallback" && s.summarySource === "heading" && s.summaryFallback === "heading") {
+      return "first-paragraph";
+    }
+    if (key in s) return s[key as SettingKey];
+    return undefined;
+  }
+
+  async setControlValue(key: string, value: unknown): Promise<void> {
+    const s = this.host.settings;
+    if (key === "trackpadFeelPreset") {
+      s.trackpadFeelPreset = normalizeTrackpadFeelPreset(String(value));
+    } else if (key === "summarySource") {
+      s.summarySource = value as SummarySourceMode;
+      if (s.summarySource === "heading" && s.summaryFallback === "heading") {
+        s.summaryFallback = "first-paragraph";
+      }
+    } else if (key in s) {
+      Object.assign(s, { [key]: value });
+    }
+    await this.host.saveSettings();
+
+    if (key === "showGrid") this.host.forEachController((c) => c.applyGrid());
+    if (key === "wheelMode" || key === "trackpadAutoSelect") this.host.forEachController((c) => c.syncToolClasses?.());
+    if (key.startsWith("summary") || key === "showExternalLinksBadge") {
+      this.host.forEachController((c) => c.refreshSummaryCards?.());
+    }
+    if (key === "summarySource") this.update();
+    else if (["summaryCardMode", "summaryFieldPreset", "summaryFallback", "wheelMode", "trackpadFeelPreset"].includes(key)) {
+      this.refreshDomState();
+    }
+  }
+
   private createDisclosure(parent: HTMLElement, id: string, title: string): HTMLElement {
     const details = parent.createEl("details", { cls: "cp-settings-disclosure" });
     details.open = this.openDisclosures.has(id);
@@ -52,6 +86,7 @@ export class CanvasFreeformSettingTab extends PluginSettingTab {
     return details.createDiv({ cls: "cp-settings-disclosure-body" });
   }
 
+  /** Fallback imperative renderer for Obsidian versions earlier than 1.13.0. */
   display(): void {
     const el = this.containerEl;
     el.empty();
@@ -59,7 +94,6 @@ export class CanvasFreeformSettingTab extends PluginSettingTab {
     const save = () => this.host.saveSettings();
     const refreshCards = () => this.host.forEachController((c) => c.refreshSummaryCards?.());
 
-    // 1. Cards and canvas
     new Setting(el).setName(t("settingsSectionCards")).setHeading();
 
     let summaryNested: HTMLElement;
@@ -76,9 +110,7 @@ export class CanvasFreeformSettingTab extends PluginSettingTab {
           .setValue(s.summarySource)
           .onChange(async (v) => {
             s.summarySource = v as SummarySourceMode;
-            if (s.summarySource === "heading" && s.summaryFallback === "heading") {
-              s.summaryFallback = "first-paragraph";
-            }
+            if (s.summarySource === "heading" && s.summaryFallback === "heading") s.summaryFallback = "first-paragraph";
             await save();
             refreshCards();
             renderSummaryOptions();
@@ -102,13 +134,10 @@ export class CanvasFreeformSettingTab extends PluginSettingTab {
           .setName(t("settingsSummaryCustomFields"))
           .setDesc(t("settingsSummaryCustomFieldsDesc"))
           .addText((tx) =>
-            tx
-              .setPlaceholder("summary, description")
-              .setValue(s.summaryCustomFields)
-              .onChange((v) => {
-                s.summaryCustomFields = v;
-                void save().then(refreshCards);
-              }),
+            tx.setPlaceholder("summary, description").setValue(s.summaryCustomFields).onChange((v) => {
+              s.summaryCustomFields = v;
+              void save().then(refreshCards);
+            }),
           );
         customFieldRow.settingEl.toggleClass("is-hidden", s.summaryFieldPreset !== "custom");
       }
@@ -118,13 +147,10 @@ export class CanvasFreeformSettingTab extends PluginSettingTab {
           .setName(t("settingsSummaryHeadings"))
           .setDesc(t("settingsSummaryHeadingsDesc"))
           .addText((tx) =>
-            tx
-              .setPlaceholder("Summary, TL;DR")
-              .setValue(s.summaryHeadingNames)
-              .onChange((v) => {
-                s.summaryHeadingNames = v;
-                void save().then(refreshCards);
-              }),
+            tx.setPlaceholder("Summary, TL;DR").setValue(s.summaryHeadingNames).onChange((v) => {
+              s.summaryHeadingNames = v;
+              void save().then(refreshCards);
+            }),
           );
       }
 
@@ -132,13 +158,9 @@ export class CanvasFreeformSettingTab extends PluginSettingTab {
         let fallbackHeadingRow: Setting | null = null;
         new Setting(summaryNested).setName(t("settingsSummaryFallback")).addDropdown((dd) => {
           dd.addOption("first-paragraph", t("settingsSummaryFallbackFirstPara"));
-          if (s.summarySource === "frontmatter") {
-            dd.addOption("heading", t("settingsSummaryFallbackHeading"));
-          }
+          if (s.summarySource === "frontmatter") dd.addOption("heading", t("settingsSummaryFallbackHeading"));
           dd.addOption("empty", t("settingsSummaryFallbackEmpty"));
-          const current = s.summarySource === "heading" && s.summaryFallback === "heading"
-            ? "first-paragraph"
-            : s.summaryFallback;
+          const current = s.summarySource === "heading" && s.summaryFallback === "heading" ? "first-paragraph" : s.summaryFallback;
           dd.setValue(current).onChange(async (v) => {
             s.summaryFallback = v as SummaryFallbackMode;
             await save();
@@ -152,13 +174,10 @@ export class CanvasFreeformSettingTab extends PluginSettingTab {
             .setName(t("settingsSummaryHeadings"))
             .setDesc(t("settingsSummaryHeadingsDesc"))
             .addText((tx) =>
-              tx
-                .setPlaceholder("Summary, TL;DR")
-                .setValue(s.summaryHeadingNames)
-                .onChange((v) => {
-                  s.summaryHeadingNames = v;
-                  void save().then(refreshCards);
-                }),
+              tx.setPlaceholder("Summary, TL;DR").setValue(s.summaryHeadingNames).onChange((v) => {
+                s.summaryHeadingNames = v;
+                void save().then(refreshCards);
+              }),
             );
           fallbackHeadingRow.settingEl.toggleClass("is-hidden", s.summaryFallback !== "heading");
         }
@@ -180,15 +199,13 @@ export class CanvasFreeformSettingTab extends PluginSettingTab {
     summaryNested = el.createDiv({ cls: "cp-settings-nested" });
     renderSummaryOptions();
 
-    new Setting(el)
-      .setName(t("settingsExternalLinksBadge"))
-      .addToggle((tg) =>
-        tg.setValue(s.showExternalLinksBadge).onChange(async (v) => {
-          s.showExternalLinksBadge = v;
-          await save();
-          refreshCards();
-        }),
-      );
+    new Setting(el).setName(t("settingsExternalLinksBadge")).addToggle((tg) =>
+      tg.setValue(s.showExternalLinksBadge).onChange(async (v) => {
+        s.showExternalLinksBadge = v;
+        await save();
+        refreshCards();
+      }),
+    );
 
     new Setting(el).setName(t("settingsGrid")).addToggle((tg) =>
       tg.setValue(s.showGrid).onChange(async (v) => {
@@ -198,26 +215,16 @@ export class CanvasFreeformSettingTab extends PluginSettingTab {
       }),
     );
 
-    // 2. Drawing
     new Setting(el).setName(t("settingsSectionDrawing")).setHeading();
     const addFingerDraw = () =>
       new Setting(el).setName(t("settingsFingerDraw")).addToggle((tg) =>
         tg.setValue(s.fingerDraw).onChange((v) => ((s.fingerDraw = v), save())),
       );
     const addDrawingFolder = () =>
-      new Setting(el)
-        .setName(t("settingsFolder"))
-        .setDesc(t("settingsFolderDesc"))
+      new Setting(el).setName(t("settingsFolder")).setDesc(t("settingsFolderDesc"))
         .addText((tx) => tx.setValue(s.drawingFolder).onChange((v) => ((s.drawingFolder = v), save())));
-    if (Platform.isMobile) {
-      addFingerDraw();
-      addDrawingFolder();
-    } else {
-      addDrawingFolder();
-      addFingerDraw();
-    }
+    if (Platform.isMobile) { addFingerDraw(); addDrawingFolder(); } else { addDrawingFolder(); addFingerDraw(); }
 
-    // 3. Pointer and trackpad (collapsed on mobile)
     let pointerRoot: HTMLElement;
     if (Platform.isMobile) {
       pointerRoot = this.createDisclosure(el, "desktop-pointer", t("settingsDesktopPointer"));
@@ -233,21 +240,19 @@ export class CanvasFreeformSettingTab extends PluginSettingTab {
       panGainRow.settingEl.toggleClass("is-hidden", normalizeTrackpadFeelPreset(s.trackpadFeelPreset) !== "native");
     };
 
-    new Setting(pointerRoot)
-      .setName(t("settingsWheelMode"))
-      .addDropdown((dd) =>
-        dd
-          .addOption("auto", t("settingsWheelAuto"))
-          .addOption("trackpad", t("settingsWheelTrackpad"))
-          .addOption("mouse", t("settingsWheelMouse"))
-          .setValue(s.wheelMode)
-          .onChange(async (v) => {
-            s.wheelMode = v as WheelNavigationMode;
-            await save();
-            this.host.forEachController((c) => c.syncToolClasses?.());
-            syncTrackpadVisibility();
-          }),
-      );
+    new Setting(pointerRoot).setName(t("settingsWheelMode")).addDropdown((dd) =>
+      dd
+        .addOption("auto", t("settingsWheelAuto"))
+        .addOption("trackpad", t("settingsWheelTrackpad"))
+        .addOption("mouse", t("settingsWheelMouse"))
+        .setValue(s.wheelMode)
+        .onChange(async (v) => {
+          s.wheelMode = v as WheelNavigationMode;
+          await save();
+          this.host.forEachController((c) => c.syncToolClasses?.());
+          syncTrackpadVisibility();
+        }),
+    );
 
     trackpadNested = pointerRoot.createDiv({ cls: "cp-settings-nested" });
     new Setting(trackpadNested)
@@ -270,28 +275,13 @@ export class CanvasFreeformSettingTab extends PluginSettingTab {
     });
     panGainRow = new Setting(trackpadNested)
       .setName(t("settingsTrackpadPanGain"))
-      .addSlider((sl) =>
-        sl
-          .setLimits(0.45, 1.4, 0.05)
-          .setValue(s.trackpadPanGain)
-          .setDynamicTooltip()
-          .onChange((v) => ((s.trackpadPanGain = v), save())),
-      );
+      .addSlider((sl) => sl.setLimits(0.45, 1.4, 0.05).setValue(s.trackpadPanGain).onChange((v) => ((s.trackpadPanGain = v), save())));
     syncTrackpadVisibility();
 
     const mouseBody = this.createDisclosure(pointerRoot, "mouse-gestures", t("settingsMouseGroup"));
-    new Setting(mouseBody)
-      .setName(t("settingsDoubleClickBox"))
-      .addToggle((tg) => tg.setValue(s.doubleClickBoxSelect).onChange((v) => ((s.doubleClickBoxSelect = v), save())));
-    new Setting(mouseBody)
-      .setName(t("settingsMiddleClickPan"))
-      .addToggle((tg) => tg.setValue(s.middleClickPan).onChange((v) => ((s.middleClickPan = v), save())));
-    new Setting(mouseBody)
-      .setName(t("settingsRightClickPan"))
-      .addToggle((tg) => tg.setValue(s.rightClickPan).onChange((v) => ((s.rightClickPan = v), save())));
-    new Setting(mouseBody)
-      .setName(t("settingsMouse"))
-      .setDesc(t("settingsMouseDesc"))
-      .addToggle((tg) => tg.setValue(s.mouseGestures).onChange((v) => ((s.mouseGestures = v), save())));
+    new Setting(mouseBody).setName(t("settingsDoubleClickBox")).addToggle((tg) => tg.setValue(s.doubleClickBoxSelect).onChange((v) => ((s.doubleClickBoxSelect = v), save())));
+    new Setting(mouseBody).setName(t("settingsMiddleClickPan")).addToggle((tg) => tg.setValue(s.middleClickPan).onChange((v) => ((s.middleClickPan = v), save())));
+    new Setting(mouseBody).setName(t("settingsRightClickPan")).addToggle((tg) => tg.setValue(s.rightClickPan).onChange((v) => ((s.rightClickPan = v), save())));
+    new Setting(mouseBody).setName(t("settingsMouse")).setDesc(t("settingsMouseDesc")).addToggle((tg) => tg.setValue(s.mouseGestures).onChange((v) => ((s.mouseGestures = v), save())));
   }
 }

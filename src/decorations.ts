@@ -7,10 +7,18 @@ export type EdgeProto = { updatePath(this: CanvasEdge): void };
 
 /** Draws straight/elbow lines for edges that carry `cpPath`. Returns an uninstaller. */
 export function patchEdgePrototype(proto: EdgeProto): () => void {
-  const original = proto.updatePath;
+  let owner: object | null = proto;
+  let original: ((this: CanvasEdge) => void) | undefined;
+  while (owner && !original) {
+    const fn = Object.getOwnPropertyDescriptor(owner, "updatePath")?.value;
+    if (typeof fn === "function") original = fn as (this: CanvasEdge) => void;
+    owner = Object.getPrototypeOf(owner) as object | null;
+  }
+  if (!original) return () => {};
+  const baseUpdate = original;
   let active = true;
   function wrapped(this: CanvasEdge) {
-    original.call(this);
+    baseUpdate.call(this);
     if (!active) return;
     try {
       applyEdgeStyle(this);
@@ -21,7 +29,7 @@ export function patchEdgePrototype(proto: EdgeProto): () => void {
   proto.updatePath = wrapped;
   return () => {
     active = false;
-    if (proto.updatePath === wrapped) proto.updatePath = original;
+    if (proto.updatePath === wrapped) proto.updatePath = baseUpdate;
   };
 }
 
@@ -57,14 +65,12 @@ export function syncDecorations(canvas: Canvas): void {
       el.querySelector(":scope > .cp-shape")?.remove();
       if (shape) {
         el.dataset.cpShape = shape;
-        const svg = el.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "svg");
-        svg.setAttribute("class", "cp-shape");
-        svg.setAttribute("viewBox", "0 0 100 100");
-        svg.setAttribute("preserveAspectRatio", "none");
+        const svg = el.createSvg("svg", {
+          cls: "cp-shape",
+          attr: { viewBox: "0 0 100 100", preserveAspectRatio: "none" },
+        });
         const spec = shapeElementSpec(shape);
-        const child = el.ownerDocument.createElementNS("http://www.w3.org/2000/svg", spec.tag);
-        for (const [k, v] of Object.entries(spec.attrs)) child.setAttribute(k, v);
-        svg.appendChild(child);
+        svg.createSvg(spec.tag, { attr: spec.attrs });
         el.prepend(svg);
       } else delete el.dataset.cpShape;
     }

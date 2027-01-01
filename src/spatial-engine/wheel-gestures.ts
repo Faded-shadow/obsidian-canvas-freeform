@@ -115,9 +115,9 @@ export function sampleAimBrake(
 	return {
 		samples,
 		trigger:
-			Boolean(first) &&
+			first !== undefined &&
 			samples.length >= 2 &&
-			Math.hypot(sample.clientX - first!.clientX, sample.clientY - first!.clientY) > threshold,
+			Math.hypot(sample.clientX - first.clientX, sample.clientY - first.clientY) > threshold,
 	};
 }
 

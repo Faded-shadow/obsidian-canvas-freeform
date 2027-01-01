@@ -66,6 +66,8 @@ vi.mock("obsidian", () => ({
   setIcon: vi.fn(),
   PluginSettingTab: class {
     containerEl = new MockEl("div");
+    update = vi.fn();
+    refreshDomState = vi.fn();
     hide() {}
   },
   Setting: class {
@@ -152,7 +154,7 @@ describe("CanvasFreeformSettingTab", () => {
     // Default bound property is `summary` (no `auto` option); custom input starts hidden
     expect(byName("Bound property")?.dropdownOptions).toEqual(["summary", "description", "brief", "abstract", "tldr", "custom"]);
     expect(byName("Custom property name")?.el.hasClass("is-hidden")).toBe(true);
-    expect(byName("Trackpad pan speed")?.dynamicTooltip).toBe(true);
+    expect(byName("Trackpad pan speed")?.dynamicTooltip).toBe(false);
     expect(byName("Trackpad pan speed")?.el.hasClass("is-hidden")).toBe(true);
 
     // Switching to custom reveals custom input without full tab rebuild
@@ -180,5 +182,26 @@ describe("CanvasFreeformSettingTab", () => {
     const disclosures = container.children.filter((c) => c.tag === "details");
     expect(disclosures).toHaveLength(1);
     expect(disclosures[0].open).toBe(false);
+  });
+
+  it("exposes declarative getSettingDefinitions() and syncs side effects via setControlValue()", async () => {
+    const { tab, settings, refreshSummaryCards, applyGrid, syncToolClasses } = mountTab();
+    const defs = tab.getSettingDefinitions();
+    expect(defs).toHaveLength(3);
+    expect(tab.getControlValue("summaryFieldPreset")).toBe("summary");
+
+    await tab.setControlValue("showGrid", false);
+    expect(settings.showGrid).toBe(false);
+    expect(applyGrid).toHaveBeenCalledTimes(1);
+
+    await tab.setControlValue("wheelMode", "mouse");
+    expect(syncToolClasses).toHaveBeenCalledTimes(1);
+    expect(tab.refreshDomState).toHaveBeenCalled();
+
+    await tab.setControlValue("summaryFallback", "heading");
+    await tab.setControlValue("summarySource", "heading");
+    expect(settings.summaryFallback).toBe("first-paragraph");
+    expect(refreshSummaryCards).toHaveBeenCalledTimes(2);
+    expect(tab.update).toHaveBeenCalledTimes(1);
   });
 });

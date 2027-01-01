@@ -112,7 +112,7 @@ export class Gestures {
     if (!node) return false;
     if (node.isEditing) return true;
     if (!node.nodeEl.hasClass("is-focused") && !this.canvas.selection.has(node)) return false;
-    const scroller = target.closest(".markdown-preview-view, .cm-scroller, .canvas-node-content") as HTMLElement | null;
+    const scroller = target.closest<HTMLElement>(".markdown-preview-view, .cm-scroller, .canvas-node-content");
     return !!scroller && (scroller.scrollHeight > scroller.clientHeight + 2 || scroller.scrollWidth > scroller.clientWidth + 2);
   }
 

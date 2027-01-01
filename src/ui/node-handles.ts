@@ -96,9 +96,7 @@ export class NodeHandles {
       let moved = false;
       let target: CanvasNode | null = null;
 
-      const line = this.root.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "path");
-      line.addClass("cp-connect-line");
-      this.overlaySvg.appendChild(line);
+      const line = this.overlaySvg.createSvg("path", { cls: "cp-connect-line" });
       const move = (e: PointerEvent) => {
         if (!moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) moved = true;
         if (!moved) return;

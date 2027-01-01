@@ -95,13 +95,13 @@ export function applyTrackpadPanTransfer(state: PanTransferState, input: PanTran
 
 	// Compute exact fencepost-free rolling speed over (samples[0].t, t] with a 32ms minimum span
 	// so 0.1ms batched timestamps cannot fake huge speed and 60/120/240Hz match closely.
-	const spanSec = Math.max(0.032, (t - samples[0]!.t) / 1000);
+	const spanSec = Math.max(0.032, (t - samples[0].t) / 1000);
 	let winDx = 0;
 	let winDy = 0;
-	const startIdx = samples.length >= 2 && t - samples[0]!.t >= 16 ? 1 : 0;
+	const startIdx = samples.length >= 2 && t - samples[0].t >= 16 ? 1 : 0;
 	for (let i = startIdx; i < samples.length; i++) {
-		winDx += samples[i]!.dx;
-		winDy += samples[i]!.dy;
+		winDx += samples[i].dx;
+		winDy += samples[i].dy;
 	}
 	const winSpeed = Math.hypot(winDx, winDy) / spanSec;
 
@@ -120,9 +120,9 @@ export function applyTrackpadPanTransfer(state: PanTransferState, input: PanTran
 	const prior = baseSamples[baseSamples.length - 2];
 	const packetFaster =
 		Boolean(last && prior) &&
-		t > last!.t + 1 &&
-		last!.t > prior!.t + 1 &&
-		mag / (t - last!.t) > last!.mag / (last!.t - prior!.t);
+		t > last.t + 1 &&
+		last.t > prior.t + 1 &&
+		mag / (t - last.t) > last.mag / (last.t - prior.t);
 	const accelerated =
 		!fresh &&
 		(tailStartTime === undefined

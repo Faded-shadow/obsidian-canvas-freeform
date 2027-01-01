@@ -207,7 +207,10 @@ export function extractHeadingSectionSnippet(markdown: string, rawHeadingNames: 
       const t = lines[k].trim();
       const innerNext = nextFenceState(t, innerFence);
       if (innerNext !== null) innerFence = innerNext;
-      else if (!innerFence && /^(#{1,6})\s+/.exec(t)?.[1].length! <= level) break;
+      else if (!innerFence) {
+        const nextHeading = /^(#{1,6})\s+/.exec(t);
+        if (nextHeading && nextHeading[1].length <= level) break;
+      }
       body.push(lines[k]);
     }
     sections.set(name, body);

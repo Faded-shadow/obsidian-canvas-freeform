@@ -90,7 +90,7 @@ export class ExternalLinksOverlay {
       return dest instanceof TFile && dest.extension === "md" ? dest : null;
     };
 
-    const fm = this.app.metadataCache.getFileCache(file)?.frontmatter as Record<string, unknown> | undefined;
+    const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
     for (const target of extractWikilinkTargets(fm?.["up"])) {
       const dest = resolveMd(target, file.path);
       if (dest) candidates.push({ path: dest.path, label: dest.basename, role: "up" });
@@ -113,7 +113,7 @@ export class ExternalLinksOverlay {
       for (const srcPath of incomingSources) {
         const srcFile = this.app.vault.getAbstractFileByPath(srcPath);
         if (!(srcFile instanceof TFile) || srcFile.extension !== "md") continue;
-        const srcFm = this.app.metadataCache.getFileCache(srcFile)?.frontmatter as Record<string, unknown> | undefined;
+        const srcFm = this.app.metadataCache.getFileCache(srcFile)?.frontmatter;
         const srcUps = extractWikilinkTargets(srcFm?.["up"]).map((u) => resolveMd(u, srcPath)?.path);
         const srcRelated = extractWikilinkTargets(srcFm?.["related"]).map((r) => resolveMd(r, srcPath)?.path);
         const role = srcUps.includes(file.path) ? "down" : srcRelated.includes(file.path) ? "related" : "mention";

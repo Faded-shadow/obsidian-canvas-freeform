@@ -167,7 +167,7 @@ export default class CanvasFreeformPlugin extends Plugin implements CanvasFreefo
       if (!(file instanceof TFile) || file.extension !== "md") return;
       const summarySettings = resolveSummarySettings(this.settings);
       if (summarySettings.summarySource !== "frontmatter") return;
-      const fm = this.app.metadataCache.getFileCache(file)?.frontmatter as Record<string, unknown> | undefined;
+      const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
       if (!resolveFrontmatterSummary(fm, summarySettings).editable) return;
       menu.addItem((item) =>
         item

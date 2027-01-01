@@ -151,7 +151,7 @@ export class SummaryCardManager {
       if (this.editingNodeIds.has(node.id)) continue;
 
       const activeSummary = summaryEnabled && node.unknownData?.cpViewMode !== "full";
-      const fm = this.app.metadataCache.getFileCache(file)?.frontmatter as Record<string, unknown> | undefined;
+      const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
       const fmResolved = summarySettings.summarySource === "frontmatter"
         ? resolveFrontmatterSummary(fm, summarySettings)
         : null;
@@ -236,14 +236,15 @@ export class SummaryCardManager {
       });
       overlay.addEventListener("mouseleave", () => this.hideTooltip());
     }
-    overlay.empty();
-    overlay.toggleClass("is-title-only", isTitleOnly);
-    overlay.style.setProperty("--cp-card-accent", visual.accentColor);
-    overlay.style.setProperty("--cp-header-bg-mix", `${Math.round(visual.headerBgAlpha * 100)}%`);
-    overlay.style.setProperty("--cp-header-border-mix", `${Math.round(visual.headerBorderAlpha * 100)}%`);
-    overlay.style.setProperty("--cp-body-tint-mix", `${Math.round(visual.bodyTintAlpha * 100)}%`);
+    const overlayEl = overlay;
+    overlayEl.empty();
+    overlayEl.toggleClass("is-title-only", isTitleOnly);
+    overlayEl.style.setProperty("--cp-card-accent", visual.accentColor);
+    overlayEl.style.setProperty("--cp-header-bg-mix", `${Math.round(visual.headerBgAlpha * 100)}%`);
+    overlayEl.style.setProperty("--cp-header-border-mix", `${Math.round(visual.headerBorderAlpha * 100)}%`);
+    overlayEl.style.setProperty("--cp-body-tint-mix", `${Math.round(visual.bodyTintAlpha * 100)}%`);
 
-    const header = overlay.createDiv({ cls: "cp-summary-header" });
+    const header = overlayEl.createDiv({ cls: "cp-summary-header" });
     header.createSpan({ cls: "cp-summary-dot" });
     header.createSpan({ cls: "cp-summary-title", text: file.basename });
     if (ext && ext.total > 0) this.extOverlay.appendBadge(header, node, ext);
@@ -259,10 +260,10 @@ export class SummaryCardManager {
       editBtn.addEventListener("click", () => {
         const current = this.currentFile(node);
         if (!current) return;
-        const liveFm = this.app.metadataCache.getFileCache(current)?.frontmatter as Record<string, unknown> | undefined;
+        const liveFm = this.app.metadataCache.getFileCache(current)?.frontmatter;
         const live = resolveFrontmatterSummary(liveFm, resolveSummarySettings(this.plugin.settings));
         if (!live.editable) return;
-        this.openInlineSummaryEditor(node, current, overlay!, live.editValue, live.writeKey);
+        this.openInlineSummaryEditor(node, current, overlayEl, live.editValue, live.writeKey);
       });
     }
 
@@ -281,14 +282,14 @@ export class SummaryCardManager {
     if (isTitleOnly) return;
 
     const displayText = explicitSummary || fallback;
-    const body = overlay.createDiv({
+    const body = overlayEl.createDiv({
       cls: `cp-summary-body ${displayText ? (explicitSummary ? "is-explicit" : "is-auto") : "is-empty"}`,
       text: displayText || "—",
     });
     if (displayText) {
       body.addEventListener("mouseenter", () => {
         if (body.scrollHeight > body.clientHeight + 3 || node.height < 120) {
-          this.showSummaryTooltip(overlay!, file.basename, displayText);
+          this.showSummaryTooltip(overlayEl, file.basename, displayText);
         }
       });
     }

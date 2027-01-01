@@ -38,7 +38,7 @@ export function segmentsIntersect(a: P, b: P, c: P, d: P): boolean {
 export function polylineIntersectsPolyline(a: readonly P[], b: readonly P[]): boolean {
 	for (let i = 1; i < a.length; i++) {
 		for (let j = 1; j < b.length; j++) {
-			if (segmentsIntersect(a[i - 1]!, a[i]!, b[j - 1]!, b[j]!)) return true;
+			if (segmentsIntersect(a[i - 1], a[i], b[j - 1], b[j])) return true;
 		}
 	}
 	return false;
@@ -53,9 +53,9 @@ export function pointToSegmentDistance(pt: P, a: P, b: P): number {
 }
 
 export function pointToPolylineDistance(pt: P, points: readonly P[]): number {
-	let best = points.length === 1 ? distance(pt, points[0]!) : Infinity;
+	let best = points.length === 1 ? distance(pt, points[0]) : Infinity;
 	for (let i = 1; i < points.length; i++) {
-		best = Math.min(best, pointToSegmentDistance(pt, points[i - 1]!, points[i]!));
+		best = Math.min(best, pointToSegmentDistance(pt, points[i - 1], points[i]));
 	}
 	return best;
 }
@@ -148,7 +148,7 @@ export function findNearestEdge<T extends { id: string }>(
 	for (const { edge, points } of edges) {
 		const dist = pointToPolylineDistance(pt, points);
 		if (points.length && dist <= maxDist && (!best || dist < best.dist)) {
-			best = { edge, dist, mid: points[Math.floor(points.length / 2)]! };
+			best = { edge, dist, mid: points[Math.floor(points.length / 2)] };
 		}
 	}
 	return best;

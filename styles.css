@@ -10,10 +10,10 @@
 }
 
 /* Native chrome that the toolbar and selection bar replace. */
-.cp-enabled .canvas-card-menu,
-.cp-enabled .canvas-controls,
-.cp-enabled .canvas-menu-container {
-  display: none !important;
+.workspace-leaf-content .cp-enabled .canvas-card-menu,
+.workspace-leaf-content .cp-enabled .canvas-controls,
+.workspace-leaf-content .cp-enabled .canvas-menu-container {
+  display: none;
 }
 
 .cp-enabled .canvas-wrapper,
@@ -32,22 +32,22 @@
   cursor: default;
 }
 
-.cp-enabled.cp-layout-locked .canvas-wrapper,
-.cp-enabled.cp-layout-locked .canvas-node:not(.is-editing),
-.cp-enabled.cp-layout-locked .canvas-node:not(.is-editing) * {
-  cursor: grab !important;
+.workspace-leaf-content .cp-enabled.cp-layout-locked .canvas-wrapper,
+.workspace-leaf-content .cp-enabled.cp-layout-locked .canvas-node:not(.is-editing),
+.workspace-leaf-content .cp-enabled.cp-layout-locked .canvas-node:not(.is-editing) * {
+  cursor: grab;
 }
 
-.cp-enabled.cp-space-pan .canvas-wrapper,
-.cp-enabled.cp-space-pan .canvas-node:not(.is-editing),
-.cp-enabled.cp-space-pan .canvas-node:not(.is-editing) * {
-  cursor: grab !important;
+.workspace-leaf-content .cp-enabled.cp-space-pan .canvas-wrapper,
+.workspace-leaf-content .cp-enabled.cp-space-pan .canvas-node:not(.is-editing),
+.workspace-leaf-content .cp-enabled.cp-space-pan .canvas-node:not(.is-editing) * {
+  cursor: grab;
 }
 
-.cp-enabled.cp-is-panning .canvas-wrapper,
-.cp-enabled.cp-is-panning .canvas-node:not(.is-editing),
-.cp-enabled.cp-is-panning .canvas-node:not(.is-editing) * {
-  cursor: grabbing !important;
+.workspace-leaf-content .cp-enabled.cp-is-panning .canvas-wrapper,
+.workspace-leaf-content .cp-enabled.cp-is-panning .canvas-node:not(.is-editing),
+.workspace-leaf-content .cp-enabled.cp-is-panning .canvas-node:not(.is-editing) * {
+  cursor: grabbing;
 }
 
 .cp-enabled.cp-tool-select .canvas-wrapper {
@@ -270,10 +270,10 @@
 
 /* ---- Handles ---------------------------------------------------------- */
 
-.cp-handles {
+.cp-root > .cp-handles {
   position: absolute;
   inset: 0;
-  pointer-events: none !important;
+  pointer-events: none;
   visibility: hidden;
 }
 
@@ -348,8 +348,8 @@
   stroke-dasharray: none;
 }
 
-.cp-enabled .canvas-node.is-dragging {
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.28), 0 4px 10px rgba(0, 0, 0, 0.16) !important;
+.workspace-leaf-content .cp-enabled .canvas-node.is-dragging {
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.28), 0 4px 10px rgba(0, 0, 0, 0.16);
   filter: brightness(1.03);
 }
 
@@ -376,7 +376,7 @@
   display: block;
 }
 
-.cp-zoom-pill {
+.cp-root > .cp-zoom-pill {
   position: absolute;
   top: 12px;
   left: 50%;
@@ -390,13 +390,13 @@
   border-radius: 999px;
   box-shadow: var(--cp-shadow);
   opacity: 0;
-  pointer-events: none !important;
+  pointer-events: none;
   transition: opacity 200ms ease;
 }
 
-.cp-zoom-pill.is-visible {
+.cp-root > .cp-zoom-pill.is-visible {
   opacity: 1;
-  pointer-events: auto !important;
+  pointer-events: auto;
 }
 
 .cp-zoom-pill.is-detent {
@@ -453,12 +453,12 @@
   display: flex;
 }
 
-.cp-search-input {
+.cp-search-bar input.cp-search-input {
   flex: 1 1 auto;
   min-width: 140px;
-  border: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
+  border: none;
+  background: transparent;
+  box-shadow: none;
   padding: 4px 0;
   font-size: 13px;
   color: var(--text-normal);
@@ -670,9 +670,9 @@
 
 
 /* Native handles that touch gestures replace. */
-.is-mobile .cp-enabled .canvas-node-resizer,
-.is-mobile .cp-enabled .canvas-node-connection-point {
-  display: none !important;
+body.is-mobile .cp-enabled .canvas-node .canvas-node-resizer,
+body.is-mobile .cp-enabled .canvas-node .canvas-node-connection-point {
+  display: none;
 }
 
 /* Narrow screens: one toggle for pan/select, tighter spacing. */
@@ -702,8 +702,8 @@
 
 
 /* ── P0/P1/P2 Mind-Map Edge Cut Laser ── */
-.cp-cut-mode {
-  cursor: crosshair !important;
+.workspace-leaf-content .cp-enabled .canvas-wrapper.cp-cut-mode {
+  cursor: crosshair;
 }
 .cp-cut-trail {
   fill: none;
@@ -714,15 +714,16 @@
   stroke-linejoin: round;
   pointer-events: none;
 }
-.cp-edge-cutting path {
-  stroke: #ef4444 !important;
-  stroke-width: 3.5px !important;
+.cp-enabled .canvas-edges .cp-edge-cutting path.canvas-display-path,
+.cp-enabled .cp-edge-cutting path {
+  stroke: #ef4444;
+  stroke-width: 3.5px;
 }
 
 /* ── Unified Summary Card Mode & External Connection Badge ── */
-.canvas-node.cp-summary-mode > .canvas-node-container > .canvas-node-content {
-  display: none !important;
-  pointer-events: none !important;
+.cp-enabled .canvas-node.cp-summary-mode > .canvas-node-container > .canvas-node-content {
+  display: none;
+  pointer-events: none;
 }
 
 .cp-summary-overlay {

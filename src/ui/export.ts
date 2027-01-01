@@ -40,7 +40,7 @@ async function rasterize(svg: string, type: "image/png" | "image/jpeg", maxSide 
       img.onerror = () => rej(new Error("svg render failed"));
       img.src = url;
     });
-    const cnv = document.createElement("canvas");
+    const cnv = createEl("canvas");
     cnv.width = Math.max(1, Math.round(w * scale));
     cnv.height = Math.max(1, Math.round(h * scale));
     const ctx = cnv.getContext("2d")!;

@@ -119,6 +119,9 @@ class Dom extends Events {
     if (options?.cls) el.addClass(...options.cls.split(" "));
     return this.appendChild(el);
   }
+  createSvg(_tag: string, options?: { cls?: string }) {
+    return this.createDiv(options);
+  }
   createSpan = this.createDiv;
   createEl(_tag: string, options?: { cls?: string }) { return this.createDiv(options); }
   appendChild(el: Dom) { el.parent = this; this.children.push(el); return el; }
@@ -165,6 +168,7 @@ export class ChaosHost {
   clipboard = "";
   globals = {
     window: this.win, document: this.doc, Element: Dom, HTMLElement: Dom,
+    createEl: () => this.doc.createElement(),
     navigator: { clipboard: { writeText: async (s: string) => { this.clipboard = s; } } },
     Image: class { onload = noop; set src(_url: string) { queueMicrotask(this.onload); } },
   };

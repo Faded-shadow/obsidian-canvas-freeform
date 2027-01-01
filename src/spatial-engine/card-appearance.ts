@@ -74,7 +74,7 @@ export function resolveCanvasColor(color: string | undefined, fallback: string):
 export function resolveNoteAccentColor(
 	nodeColor: string | undefined,
 	noteType: string | undefined,
-	atlasNodeColor?: string | undefined
+	atlasNodeColor?: string
 ): string {
 	if (nodeColor) {
 		return CANVAS_PRESET_COLORS[nodeColor] ?? nodeColor;
@@ -211,7 +211,7 @@ function collectSnippetLines(lines: string[]): string {
 		const trimmed = rawLine.trim();
 		const fenceMatch = /^(`{3,}|~{3,})/.exec(trimmed);
 		if (fenceMatch) {
-			const marker = fenceMatch[1]!;
+			const marker = fenceMatch[1];
 			if (!fence) fence = marker;
 			else if (marker[0] === fence[0] && marker.length >= fence.length) fence = "";
 			continue;
@@ -303,7 +303,7 @@ export function wrapMixedTextLines(
 	};
 
 	for (let pIdx = 0; pIdx < paragraphs.length; pIdx++) {
-		const para = paragraphs[pIdx]!;
+		const para = paragraphs[pIdx];
 		if (!para) {
 			if (out.length < maxLines) out.push("");
 			continue;
@@ -312,7 +312,7 @@ export function wrapMixedTextLines(
 		let line = "";
 
 		for (let tIdx = 0; tIdx < tokens.length; tIdx++) {
-			const tok = tokens[tIdx]!;
+			const tok = tokens[tIdx];
 			const candidate = line ? `${line}${tok}` : tok.trimStart();
 			if (measureWidth(candidate) <= maxWidth) {
 				line = candidate;

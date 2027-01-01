@@ -53,7 +53,7 @@ export class SummaryEditModal extends Modal {
     summarySettings?: Partial<SummarySettings>,
   ) {
     super(app);
-    const fm = app.metadataCache.getFileCache(file)?.frontmatter as Record<string, unknown> | undefined;
+    const fm = app.metadataCache.getFileCache(file)?.frontmatter;
     const resolved = resolveFrontmatterSummary(fm, resolveSummarySettings(summarySettings));
     this.value = resolved.editValue;
     this.fieldKey = resolved.writeKey;
