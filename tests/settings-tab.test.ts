@@ -61,6 +61,7 @@ const { platformState, MockEl, recorded } = vi.hoisted(() => {
 
 vi.mock("obsidian", () => ({
   Platform: platformState,
+  requireApiVersion: () => true,
   getLanguage: () => "en",
   getIcon: () => true,
   setIcon: vi.fn(),

@@ -10,8 +10,8 @@ export function patchEdgePrototype(proto: EdgeProto): () => void {
   let owner: object | null = proto;
   let original: ((this: CanvasEdge) => void) | undefined;
   while (owner && !original) {
-    const fn = Object.getOwnPropertyDescriptor(owner, "updatePath")?.value;
-    if (typeof fn === "function") original = fn as (this: CanvasEdge) => void;
+    const desc = Object.getOwnPropertyDescriptor(owner, "updatePath") as { value?: unknown } | undefined;
+    if (typeof desc?.value === "function") original = desc.value as (this: CanvasEdge) => void;
     owner = Object.getPrototypeOf(owner) as object | null;
   }
   if (!original) return () => {};

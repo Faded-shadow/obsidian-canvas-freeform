@@ -1,7 +1,7 @@
 {
   "id": "canvas-freeform",
   "name": "Canvas Freeform",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "minAppVersion": "1.8.7",
   "description": "Freeform-style touch and trackpad tools for Canvas: toolbar, connectors, scenes, shapes, drawing, summary cards, and export.",
   "author": "Faded-shadow",

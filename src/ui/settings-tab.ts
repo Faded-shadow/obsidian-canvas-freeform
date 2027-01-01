@@ -1,4 +1,4 @@
-import { App, Platform, Plugin, PluginSettingTab, Setting, type SettingDefinitionItem } from "obsidian";
+import { App, Platform, Plugin, PluginSettingTab, requireApiVersion, Setting, type SettingDefinitionItem } from "obsidian";
 import {
   ACTIVE_TRACKPAD_PRESETS,
   normalizeTrackpadFeelPreset,
@@ -66,9 +66,11 @@ export class CanvasFreeformSettingTab extends PluginSettingTab {
     if (key.startsWith("summary") || key === "showExternalLinksBadge") {
       this.host.forEachController((c) => c.refreshSummaryCards?.());
     }
-    if (key === "summarySource") this.update();
-    else if (["summaryCardMode", "summaryFieldPreset", "summaryFallback", "wheelMode", "trackpadFeelPreset"].includes(key)) {
-      this.refreshDomState();
+    if (requireApiVersion("1.13.0")) {
+      if (key === "summarySource") this.update();
+      else if (["summaryCardMode", "summaryFieldPreset", "summaryFallback", "wheelMode", "trackpadFeelPreset"].includes(key)) {
+        this.refreshDomState();
+      }
     }
   }
 

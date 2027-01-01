@@ -46,7 +46,7 @@ class Plugin {
 export const obsidian = {
   Plugin, TFile: FileRef, Notice: class {}, Modal: class {}, PluginSettingTab: class {},
   Setting: class {}, FuzzySuggestModal: class {}, addIcon: noop, setIcon: noop,
-  getIcon: () => true, getLanguage: () => "en",
+  getIcon: () => true, getLanguage: () => "en", requireApiVersion: () => true,
   normalizePath: (s: string) => s.replace(/\\/g, "/").replace(/\/+/g, "/").replace(/^\/|\/$/g, ""),
   arrayBufferToBase64: (b: ArrayBuffer) => Buffer.from(b).toString("base64"),
 };
