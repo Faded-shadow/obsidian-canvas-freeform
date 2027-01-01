@@ -1,19 +1,31 @@
 import { createLifecycleScope } from "../core/lifecycle-scope";
+import {
+  cleanSummaryText,
+  resolveFrontmatterSummary,
+  resolveSummarySettings,
+  type SummarySettings,
+} from "../core/summary-source";
 import { App, Modal, Notice, Setting, TFile } from "obsidian";
-import { extractFrontmatterSummary } from "@spatial-atlas/engine";
 import { t } from "../i18n";
 
 export function sanitizeSummaryText(raw: string): string {
-  return raw.replace(/\r?\n+/g, " ").replace(/\s+/g, " ").trim();
+  return cleanSummaryText(raw);
 }
 
-export async function saveNoteSummary(app: App, file: TFile, rawSummary: string, scope = createLifecycleScope()): Promise<string | null> {
+export async function saveNoteSummary(
+  app: App,
+  file: TFile,
+  rawSummary: string,
+  fieldKey = "summary",
+  scope = createLifecycleScope(),
+): Promise<string | null> {
   if (!scope.isAlive()) return null;
   const clean = sanitizeSummaryText(rawSummary);
+  const key = fieldKey.trim() || "summary";
   try {
     await app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
-      if (!clean) delete fm["summary"];
-      else fm["summary"] = clean;
+      if (!clean) delete fm[key];
+      else fm[key] = clean;
     });
     if (!scope.isAlive()) return null;
     const tpl = clean ? t("summaryUpdated") : t("summaryCleared");
@@ -27,9 +39,10 @@ export async function saveNoteSummary(app: App, file: TFile, rawSummary: string,
   }
 }
 
-/** Modal for editing a Markdown file's `frontmatter.summary` from the Canvas node menu. */
+/** Modal for editing a Markdown file's bound frontmatter summary field from the Canvas node menu. */
 export class SummaryEditModal extends Modal {
   private value: string;
+  private readonly fieldKey: string;
   private readonly lifetime = createLifecycleScope();
 
   constructor(
@@ -37,10 +50,13 @@ export class SummaryEditModal extends Modal {
     private readonly file: TFile,
     private readonly onSaved?: (nextSummary: string) => void,
     private readonly ownerScope = createLifecycleScope(),
+    summarySettings?: Partial<SummarySettings>,
   ) {
     super(app);
     const fm = app.metadataCache.getFileCache(file)?.frontmatter as Record<string, unknown> | undefined;
-    this.value = extractFrontmatterSummary(fm) ?? "";
+    const resolved = resolveFrontmatterSummary(fm, resolveSummarySettings(summarySettings));
+    this.value = resolved.editValue;
+    this.fieldKey = resolved.writeKey;
   }
 
   onOpen(): void {
@@ -50,7 +66,7 @@ export class SummaryEditModal extends Modal {
 
     const area = contentEl.createEl("textarea", {
       cls: "cp-summary-textarea",
-      attr: { placeholder: t("summaryPlaceholder"), rows: "3" },
+      attr: { placeholder: t("summaryFieldPlaceholder").replace("{field}", this.fieldKey), rows: "3" },
     });
     area.value = this.value;
     area.addEventListener("input", () => { this.value = area.value; });
@@ -76,7 +92,7 @@ export class SummaryEditModal extends Modal {
   private async submit(): Promise<void> {
     const raw = this.value;
     this.close();
-    const saved = await saveNoteSummary(this.app, this.file, raw, this.ownerScope);
+    const saved = await saveNoteSummary(this.app, this.file, raw, this.fieldKey, this.ownerScope);
     if (this.ownerScope.isAlive() && saved !== null) this.onSaved?.(saved);
   }
 

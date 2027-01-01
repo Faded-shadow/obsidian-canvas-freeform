@@ -9,7 +9,7 @@ import { hasSpatialAtlas, revealInSpatialAtlas } from "../src/interop/spatial-at
 
 describe("Spatial Atlas bridge", () => {
   const path = "Notes/一张卡片.md";
-  function setup(plugin?: { revealPath?: (p: string) => Promise<boolean> }) {
+  function setup(plugin?: { revealPath?: (p: string) => Promise<boolean>; isProviderEnabled?: (id: string) => boolean }) {
     const getPlugin = vi.fn((id: string) => id === "spatial-atlas" ? plugin : undefined);
     const trigger = vi.fn();
     const app = { plugins: { getPlugin }, workspace: { trigger } } as unknown as App;
@@ -30,6 +30,22 @@ describe("Spatial Atlas bridge", () => {
     expect(hasSpatialAtlas(app)).toBe(plugin !== undefined);
     expect(await revealInSpatialAtlas(app, path)).toBe(false);
     expect(trigger.mock.calls).toEqual([["spatial-atlas:reveal", { path }]]);
+  });
+
+  it("respects Spatial Atlas provider opt-out without calling revealPath or firing fallback events", async () => {
+    const revealPath = vi.fn().mockResolvedValue(true);
+    const isProviderEnabled = vi.fn((id: string) => id === "notestrand");
+    const { app, trigger } = setup({ revealPath, isProviderEnabled });
+    expect(hasSpatialAtlas(app)).toBe(false);
+    expect(await revealInSpatialAtlas(app, path)).toBe(false);
+    expect(isProviderEnabled).toHaveBeenCalledWith("canvas-freeform");
+    expect(revealPath).not.toHaveBeenCalled();
+    expect(trigger).not.toHaveBeenCalled();
+
+    isProviderEnabled.mockImplementation((id: string) => id === "canvas-freeform");
+    expect(hasSpatialAtlas(app)).toBe(true);
+    expect(await revealInSpatialAtlas(app, path)).toBe(true);
+    expect(revealPath).toHaveBeenCalledWith(path);
   });
 });
 

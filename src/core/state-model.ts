@@ -1,8 +1,18 @@
 import type { TrackpadFeelPreset, WheelNavigationMode } from "@spatial-atlas/engine";
 import { normalizeTrackpadFeelPreset } from "@spatial-atlas/engine";
 import { sanitizeScenes, type Scene } from "./scenes";
+import {
+  DEFAULT_SUMMARY_SETTINGS,
+  SUMMARY_FALLBACK_MODES,
+  SUMMARY_FIELD_PRESETS,
+  SUMMARY_SOURCE_MODES,
+  type SummaryFallbackMode,
+  type SummaryFieldPreset,
+  type SummarySettings,
+  type SummarySourceMode,
+} from "./summary-source";
 
-export interface Settings {
+export interface Settings extends SummarySettings {
   fingerDraw: boolean;
   showGrid: boolean;
   drawingFolder: string;
@@ -31,6 +41,7 @@ export const DEFAULT_SETTINGS: Settings = {
   trackpadPanGain: 0.85,
   trackpadFeelPreset: "pg-linear-calm",
   summaryCardMode: true,
+  ...DEFAULT_SUMMARY_SETTINGS,
   showExternalLinksBadge: true,
 };
 
@@ -42,6 +53,9 @@ function sanitizeSettings(input: unknown): Settings {
     if (typeof value !== typeof settings[key]) continue;
     if (typeof value === "number" && !Number.isFinite(value)) continue;
     if (key === "wheelMode" && !["auto", "trackpad", "mouse"].includes(String(value))) continue;
+    if (key === "summarySource" && !SUMMARY_SOURCE_MODES.includes(value as SummarySourceMode)) continue;
+    if (key === "summaryFieldPreset" && !SUMMARY_FIELD_PRESETS.includes(value as SummaryFieldPreset)) continue;
+    if (key === "summaryFallback" && !SUMMARY_FALLBACK_MODES.includes(value as SummaryFallbackMode)) continue;
     Object.assign(settings, { [key]: value });
   }
   settings.trackpadPanGain = Math.max(0.45, Math.min(1.4, settings.trackpadPanGain));

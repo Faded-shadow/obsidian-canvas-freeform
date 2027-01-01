@@ -1066,3 +1066,63 @@
   width: 100%;
   min-height: 76px;
 }
+
+.cp-summary-overlay.is-title-only .cp-summary-header {
+  flex: 1 1 auto;
+  border-radius: var(--radius-m, 8px);
+  border-bottom: none;
+}
+
+/* ── Settings Layout ── */
+.cp-settings-nested {
+  margin: 0 0 8px 16px;
+  padding-left: 14px;
+  border-left: 2px solid var(--background-modifier-border);
+}
+
+.cp-settings-nested.is-hidden,
+.setting-item.is-hidden {
+  display: none;
+}
+
+.cp-settings-disclosure {
+  margin-top: 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 8px);
+  background: var(--background-secondary);
+}
+
+.cp-settings-disclosure-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  font-size: var(--font-ui-medium);
+  font-weight: 500;
+  color: var(--text-normal);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.cp-settings-disclosure-summary::-webkit-details-marker {
+  display: none;
+}
+
+.cp-settings-disclosure-chevron {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted);
+  transition: transform 0.14s ease;
+}
+
+.cp-settings-disclosure[open] > .cp-settings-disclosure-summary .cp-settings-disclosure-chevron {
+  transform: rotate(90deg);
+}
+
+.cp-settings-disclosure-body {
+  padding: 0 12px 6px;
+  border-top: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  border-radius: 0 0 var(--radius-m, 8px) var(--radius-m, 8px);
+}

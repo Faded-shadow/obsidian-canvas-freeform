@@ -1,8 +1,14 @@
 import { createLifecycleScope, type LifecycleScope } from "../core/lifecycle-scope";
+import {
+  extractSummaryBodyContent,
+  needsBodyRead,
+  resolveFrontmatterSummary,
+  resolveSummarySettings,
+  summarySettingsSignature,
+  type SummarySettings,
+} from "../core/summary-source";
 import { App, TFile } from "obsidian";
 import {
-  extractFallbackSnippet,
-  extractFrontmatterSummary,
   resolveCardVisualSpec,
   type CardVisualSpec,
   type GroupedExternalLinks,
@@ -18,12 +24,13 @@ import { saveNoteSummary } from "./summary-edit-modal";
 interface CachedSnippet {
   file: TFile;
   mtime: number;
+  settingsSig: string;
   snippet?: string; // Absent while the read is pending.
 }
 
 /**
  * Renders Spatial-Atlas-aligned Summary Cards on `.md` file nodes inside Obsidian Canvas:
- * single-click drags, double-click opens original note, inline `frontmatter.summary` edit,
+ * single-click drags, double-click opens original note, configurable summary binding/fallback,
  * and External Connection Badge delegated to `ExternalLinksOverlay`.
  */
 export class SummaryCardManager {
@@ -131,6 +138,9 @@ export class SummaryCardManager {
     this.cancelSync();
     const summaryEnabled = this.plugin.settings.summaryCardMode ?? true;
     const showExtBadge = this.plugin.settings.showExternalLinksBadge ?? true;
+    const summarySettings = resolveSummarySettings(this.plugin.settings);
+    const settingsSig = summarySettingsSignature(summarySettings);
+    const isTitleOnly = summarySettings.summarySource === "title-only";
     const { inCanvasPaths, inCanvasKey } = this.canvasPaths();
 
     const seenIds = new Set<string>();
@@ -142,22 +152,28 @@ export class SummaryCardManager {
 
       const activeSummary = summaryEnabled && node.unknownData?.cpViewMode !== "full";
       const fm = this.app.metadataCache.getFileCache(file)?.frontmatter as Record<string, unknown> | undefined;
-      const explicitSummary = extractFrontmatterSummary(fm);
+      const fmResolved = summarySettings.summarySource === "frontmatter"
+        ? resolveFrontmatterSummary(fm, summarySettings)
+        : null;
+      const explicitSummary = fmResolved?.text;
+      const canEdit = Boolean(fmResolved?.editable);
       const noteType = typeof fm?.["type"] === "string" ? fm["type"].trim() : undefined;
       const visual = resolveCardVisualSpec({
         nodeColor: node.color || undefined,
         noteType,
         defaultBorderColor: "var(--background-modifier-border)",
       });
-      const fallback = activeSummary && !explicitSummary ? this.getOrLoadFallbackSnippet(file, fm?.["aliases"]) : "";
+      const fallback = activeSummary && needsBodyRead(summarySettings, Boolean(explicitSummary))
+        ? this.getOrLoadFallbackSnippet(file, summarySettings, settingsSig)
+        : "";
       const ext = showExtBadge ? this.extOverlay.resolve(file, this.metaVersion, inCanvasPaths, inCanvasKey) : null;
       const extCount = ext?.total ?? 0;
 
-      const fp = `${activeSummary ? 1 : 0}|${summaryEnabled ? 1 : 0}|${file.path}|${file.stat?.mtime ?? 0}|${visual.accentColor}|${visual.hasExplicitNodeColor ? 1 : 0}|${explicitSummary ?? ""}|${fallback}|${extCount}|${Math.round(node.height)}`;
+      const fp = `${activeSummary ? 1 : 0}|${summaryEnabled ? 1 : 0}|${settingsSig}|${canEdit ? 1 : 0}|${fmResolved?.writeKey ?? ""}|${file.path}|${file.stat?.mtime ?? 0}|${visual.accentColor}|${visual.hasExplicitNodeColor ? 1 : 0}|${explicitSummary ?? ""}|${fallback}|${extCount}|${Math.round(node.height)}`;
       if (this.fingerprints.get(node.id) === fp) continue;
       this.fingerprints.set(node.id, fp);
 
-      if (activeSummary) this.renderSummaryOverlay(node, file, visual, explicitSummary, fallback, ext);
+      if (activeSummary) this.renderSummaryOverlay(node, file, visual, explicitSummary, fallback, ext, isTitleOnly, canEdit);
       else this.renderFullModeChrome(node, summaryEnabled, ext);
     }
 
@@ -203,6 +219,7 @@ export class SummaryCardManager {
   private renderSummaryOverlay(
     node: CanvasNode, file: TFile, visual: CardVisualSpec,
     explicitSummary: string | undefined, fallback: string, ext: GroupedExternalLinks | null,
+    isTitleOnly: boolean, canEdit: boolean,
   ): void {
     node.nodeEl.addClass("cp-summary-mode");
     node.nodeEl.querySelector(":scope > .cp-full-corner-actions")?.remove();
@@ -220,6 +237,7 @@ export class SummaryCardManager {
       overlay.addEventListener("mouseleave", () => this.hideTooltip());
     }
     overlay.empty();
+    overlay.toggleClass("is-title-only", isTitleOnly);
     overlay.style.setProperty("--cp-card-accent", visual.accentColor);
     overlay.style.setProperty("--cp-header-bg-mix", `${Math.round(visual.headerBgAlpha * 100)}%`);
     overlay.style.setProperty("--cp-header-border-mix", `${Math.round(visual.headerBorderAlpha * 100)}%`);
@@ -231,18 +249,22 @@ export class SummaryCardManager {
     if (ext && ext.total > 0) this.extOverlay.appendBadge(header, node, ext);
 
     const actions = header.createDiv({ cls: "cp-summary-actions" });
-    const editBtn = actions.createEl("button", {
-      cls: "cp-summary-icon-btn",
-      attr: { type: "button", "aria-label": t("editSummary"), "data-tooltip-position": "top" },
-    });
-    icon(editBtn, "pencil");
-    this.stopBubble(editBtn);
-    editBtn.addEventListener("click", () => {
-      const current = this.currentFile(node);
-      if (!current) return;
-      const initial = extractFrontmatterSummary(this.app.metadataCache.getFileCache(current)?.frontmatter);
-      this.openInlineSummaryEditor(node, current, overlay!, initial ?? "");
-    });
+    if (canEdit) {
+      const editBtn = actions.createEl("button", {
+        cls: "cp-summary-icon-btn",
+        attr: { type: "button", "aria-label": t("editSummary"), "data-tooltip-position": "top" },
+      });
+      icon(editBtn, "pencil");
+      this.stopBubble(editBtn);
+      editBtn.addEventListener("click", () => {
+        const current = this.currentFile(node);
+        if (!current) return;
+        const liveFm = this.app.metadataCache.getFileCache(current)?.frontmatter as Record<string, unknown> | undefined;
+        const live = resolveFrontmatterSummary(liveFm, resolveSummarySettings(this.plugin.settings));
+        if (!live.editable) return;
+        this.openInlineSummaryEditor(node, current, overlay!, live.editValue, live.writeKey);
+      });
+    }
 
     const fullBtn = actions.createEl("button", {
       cls: "cp-summary-icon-btn",
@@ -255,6 +277,8 @@ export class SummaryCardManager {
       this.fingerprints.delete(node.id);
       this.sync();
     });
+
+    if (isTitleOnly) return;
 
     const displayText = explicitSummary || fallback;
     const body = overlay.createDiv({
@@ -270,7 +294,7 @@ export class SummaryCardManager {
     }
   }
 
-  private openInlineSummaryEditor(node: CanvasNode, file: TFile, overlay: HTMLElement, initial: string): void {
+  private openInlineSummaryEditor(node: CanvasNode, file: TFile, overlay: HTMLElement, initial: string, fieldKey: string): void {
     this.editingNodeIds.add(node.id);
     this.hideTooltip();
     overlay.querySelector(".cp-summary-body")?.remove();
@@ -278,7 +302,8 @@ export class SummaryCardManager {
 
     const editor = overlay.createDiv({ cls: "cp-summary-editor" });
     this.stopBubble(editor);
-    const area = editor.createEl("textarea", { cls: "cp-summary-textarea", attr: { placeholder: t("summaryPlaceholder") } });
+    const placeholder = t("summaryFieldPlaceholder").replace("{field}", fieldKey);
+    const area = editor.createEl("textarea", { cls: "cp-summary-textarea", attr: { placeholder } });
     area.value = initial;
 
     const bar = editor.createDiv({ cls: "cp-summary-edit-bar" });
@@ -292,7 +317,7 @@ export class SummaryCardManager {
     };
     const commit = async () => {
       try {
-        const clean = await saveNoteSummary(this.app, file, area.value, this.scope);
+        const clean = await saveNoteSummary(this.app, file, area.value, fieldKey, this.scope);
         if (this.scope.isAlive() && clean !== null) this.bumpMetadataVersion(file.path);
       } finally {
         if (this.scope.isAlive()) closeEditor();
@@ -328,20 +353,17 @@ export class SummaryCardManager {
     this.tooltipEl = tip;
   }
 
-  private getOrLoadFallbackSnippet(file: TFile, rawAliases: unknown): string {
+  private getOrLoadFallbackSnippet(file: TFile, summarySettings: SummarySettings, settingsSig: string): string {
     const path = file.path;
     const mtime = file.stat?.mtime ?? 0;
     const hit = this.snippetCache.get(path);
-    if (hit?.file === file && hit.mtime === mtime) return hit.snippet ?? "";
+    if (hit?.file === file && hit.mtime === mtime && hit.settingsSig === settingsSig) return hit.snippet ?? "";
     // A deleted file can remain on the canvas until the host updates its nodes.
     if (this.app.vault.getAbstractFileByPath(path) !== file) return "";
 
     // The entry doubles as a request token. A path can be reused before the old read settles.
-    const entry: CachedSnippet = { file, mtime };
+    const entry: CachedSnippet = { file, mtime, settingsSig };
     this.snippetCache.set(path, entry);
-    const aliases = Array.isArray(rawAliases)
-      ? rawAliases.filter((v): v is string => typeof v === "string")
-      : typeof rawAliases === "string" ? [rawAliases] : [];
     void this.app.vault.cachedRead(file).then((raw) => {
       if (this.snippetCache.get(path) !== entry) return;
       if (file.path !== path || (file.stat?.mtime ?? 0) !== mtime) {
@@ -349,7 +371,7 @@ export class SummaryCardManager {
         this.scheduleSync();
         return;
       }
-      entry.snippet = extractFallbackSnippet(raw, aliases);
+      entry.snippet = extractSummaryBodyContent(raw, summarySettings);
       this.scheduleSync();
     }).catch(() => {
       if (this.snippetCache.get(path) === entry) this.snippetCache.delete(path);

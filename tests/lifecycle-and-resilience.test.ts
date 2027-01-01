@@ -336,6 +336,43 @@ describe("Optional Spatial Atlas integration", () => {
     onLayoutReady.mock.calls[0][0]();
     expect(commands.filter((id) => id === "return-to-atlas")).toHaveLength(Number(installed));
   });
+
+  it("registers return-to-atlas and syncs controllers when Spatial Atlas enables the adapter later", async () => {
+    const workspaceListeners = new Map<string, () => void>();
+    const onLayoutReady = vi.fn<(callback: () => void) => void>();
+    const app = {
+      workspace: {
+        on: vi.fn((name: string, cb: () => void) => { workspaceListeners.set(name, cb); return {}; }),
+        onLayoutReady,
+        getLeavesOfType: () => [],
+      },
+      vault: { on: vi.fn() },
+      metadataCache: { on: vi.fn() },
+    };
+    const commands: string[] = [];
+    const plugin = new CanvasFreeformPlugin(app as unknown as App, {} as never);
+    Object.assign(plugin, {
+      loadData: vi.fn(),
+      addSettingTab: vi.fn(),
+      registerEvent: vi.fn(),
+      addCommand: ({ id }: { id: string }) => commands.push(id),
+    });
+    const syncAtlasAvailability = vi.fn();
+    vi.spyOn(plugin, "forEachController").mockImplementation((fn) => fn({ syncAtlasAvailability } as unknown as Controller));
+    const available = vi.spyOn(plugin, "hasSpatialAtlas").mockReturnValue(false);
+    await plugin.onload();
+    onLayoutReady.mock.calls[0][0]();
+    expect(commands).not.toContain("return-to-atlas");
+
+    const onProvidersChanged = workspaceListeners.get("spatial-atlas:providers-changed");
+    expect(onProvidersChanged).toBeTypeOf("function");
+
+    available.mockReturnValue(true);
+    onProvidersChanged!();
+    onProvidersChanged!();
+    expect(commands.filter((id) => id === "return-to-atlas")).toHaveLength(1);
+    expect(syncAtlasAvailability).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("Wave 2: authoritative keyboard/modifier state & physical Ctrl wheel tracking", () => {

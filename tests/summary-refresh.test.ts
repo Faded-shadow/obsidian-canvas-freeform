@@ -20,9 +20,10 @@ class El {
   style = { setProperty: vi.fn() };
   click = () => {};
   dblclick = () => {};
-  addClass() {}
-  removeClass() {}
-  constructor(public cls = "", public text = "", private parent?: El) {}
+  addClass(c: string) { if (c && !this.cls.split(" ").includes(c)) this.cls = `${this.cls} ${c}`.trim(); }
+  removeClass(c: string) { this.cls = this.cls.split(" ").filter(x => x && x !== c).join(" "); }
+  toggleClass(c: string, on: boolean) { if (on) this.addClass(c); else this.removeClass(c); }
+  constructor(public cls = "", public text = "", private parent?: El, public attr: Record<string, string> = {}) {}
   get isConnected(): boolean { return !this.parent || (this.parent.children.includes(this) && this.parent.isConnected); }
   getBoundingClientRect() {
     if (!this.isConnected) throw new Error("detached anchor");
@@ -34,13 +35,22 @@ class El {
     if (type === "click") this.click = () => fn(new Event(type));
     if (type === "dblclick") this.dblclick = () => fn(new Event(type));
   }
-  createDiv({ cls = "", text = "" } = {}) {
-    const child = new El(cls, text, this);
+  createDiv({ cls = "", text = "", attr = {} }: { cls?: string; text?: string; attr?: Record<string, string> } = {}) {
+    const child = new El(cls, text, this, attr);
     this.children.push(child);
     return child;
   }
   createSpan = this.createDiv;
-  createEl(_tag: string, options: { cls: string; text?: string }) { return this.createDiv(options); }
+  createEl(_tag: string, options: { cls: string; text?: string; attr?: Record<string, string> }) { return this.createDiv(options); }
+  querySelectorAll(selector: string): El[] {
+    const cls = selector.split(".").pop()!;
+    const out: El[] = [];
+    for (const child of this.children) {
+      if (child.cls.split(" ").includes(cls)) out.push(child);
+      out.push(...child.querySelectorAll(selector));
+    }
+    return out;
+  }
   querySelector(selector: string): El | undefined {
     const cls = selector.split(".").pop()!;
     for (const child of this.children) {
@@ -77,8 +87,8 @@ function fixture() {
   const nodes = new Map([[node.id, node]]);
   const links: Record<string, Record<string, number>> = { [source.path]: { [target.path]: 1 } };
   const scans = vi.fn(Reflect.ownKeys);
-  const fm = { summary: "original" };
-  const settings = { summaryCardMode: true, showExternalLinksBadge: true };
+  const fm: Record<string, unknown> = { summary: "original" };
+  const settings: Record<string, unknown> = { summaryCardMode: true, showExternalLinksBadge: true };
   const requests: Array<{ file: TFile; finish: (text: string) => void; fail: () => void }> = [];
   function cachedRead(file: TFile) {
     return new Promise<string>((finish, fail) => requests.push({ file, finish, fail }));
@@ -427,5 +437,78 @@ describe("fallback snippets", () => {
     requests[1].finish("After destroy");
     await Promise.resolve();
     expect(frames.size).toBe(0);
+  });
+
+  it("supports custom bound fields, in-place writeback, title-only, and global cache invalidation", async () => {
+    const { mgr, settings, fm, node, requests, body, frame, processFrontMatter } = fixture();
+    vi.stubGlobal("window", { setTimeout: vi.fn() });
+    try {
+      fm.summary = "Summary text";
+      fm.description = "Desc text";
+      settings.summaryFieldPreset = "description";
+      mgr.sync();
+      expect(body()).toBe("Desc text");
+      expect(requests).toHaveLength(0);
+
+      // Edit writes back to `description`, not `summary`
+      node.nodeEl.querySelector(".cp-summary-icon-btn")!.click();
+      const area = node.nodeEl.querySelector(".cp-summary-textarea")!;
+      expect(area.value).toBe("Desc text");
+      area.value = "Updated desc";
+      node.nodeEl.querySelector(".is-primary")!.click();
+      expect(processFrontMatter).toHaveBeenCalledTimes(1);
+      const writtenFm: Record<string, unknown> = { ...fm };
+      processFrontMatter.mock.calls[0][1](writtenFm);
+      expect(writtenFm.description).toBe("Updated desc");
+      expect(writtenFm.summary).toBe("Summary text");
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // Array frontmatter property renders read-only (edit button hidden, expand button kept)
+      fm.tags = ["alpha", "beta"];
+      settings.summaryFieldPreset = "custom";
+      settings.summaryCustomFields = "tags";
+      mgr.sync();
+      expect(body()).toBe("alpha · beta");
+      const iconBtns = node.nodeEl.querySelectorAll(".cp-summary-icon-btn");
+      expect(iconBtns).toHaveLength(1);
+      expect(iconBtns[0].attr["aria-label"]).toBe("Full note view");
+
+      // Empty fallback skips body reads completely
+      settings.summaryFieldPreset = "tldr";
+      settings.summaryFallback = "empty";
+      mgr.sync();
+      expect(body()).toBe("—");
+      expect(requests).toHaveLength(0);
+
+      // Switching to body mode reads first paragraph; changing settingsSig automatically invalidates snippet cache
+      settings.summarySource = "body";
+      mgr.sync();
+      expect(requests).toHaveLength(1);
+      requests[0].finish("---\nsummary: ignored\n---\n# Title\n\nPure first paragraph.\n\n## TL;DR\nFrom heading.");
+      await Promise.resolve();
+      frame();
+      expect(body()).toBe("Pure first paragraph.");
+
+      // Switch to heading mode (including semicolon in TL;DR) and re-read automatically via settingsSig
+      settings.summarySource = "heading";
+      settings.summaryHeadingNames = "TL;DR";
+      mgr.sync();
+      expect(requests).toHaveLength(2);
+      requests[1].finish("---\nsummary: ignored\n---\n# Title\n\nPure first paragraph.\n\n## TL;DR\nFrom heading.");
+      await Promise.resolve();
+      frame();
+      expect(body()).toBe("From heading.");
+
+      // Title-only mode hides body and skips reads
+      settings.summarySource = "title-only";
+      mgr.sync();
+      expect(body()).toBeUndefined();
+      expect(node.nodeEl.querySelector(".cp-summary-overlay")?.cls).toContain("is-title-only");
+      expect(requests).toHaveLength(2);
+    } finally {
+      vi.unstubAllGlobals();
+      mgr.destroy();
+    }
   });
 });

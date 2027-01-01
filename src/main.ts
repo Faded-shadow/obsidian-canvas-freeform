@@ -6,19 +6,15 @@ import { Controller } from "./controller";
 import { appendCanvasPayload, assertCanvasPath, createEmptyCanvasDocument, hasNodePayload, mergeCanvasPatch,
   prepareCanvasPatch, parseExistingCanvasDocument, serializeCanvasDocument, type CanvasDocument, type RawCanvasPayload } from "./core/canvas-model";
 import { DEFAULT_SETTINGS, type Settings, normalizePluginState, renameScenePath, deleteScenePath } from "./core/state-model";
+import { resolveFrontmatterSummary, resolveSummarySettings } from "./core/summary-source";
 import { createLifecycleScope } from "./core/lifecycle-scope";
 import { clamp } from "./core/geometry";
 import { type EdgeProto, patchEdgePrototype, syncDecorations } from "./decorations";
 import { Scene, sceneZoom } from "./core/scenes";
-import {
-  type CanvasFreeformHost,
-  type CanvasFreeformPluginApi,
-  type CanvasViewportTarget,
-  type NotestrandQuickCaptureOptions,
-} from "./plugin-contract";
+import type { CanvasFreeformHost, CanvasFreeformPluginApi, CanvasViewportTarget, NotestrandQuickCaptureOptions } from "./plugin-contract";
 import { CanvasFreeformSettingTab } from "./ui/settings-tab";
 import { SummaryEditModal } from "./ui/summary-edit-modal";
-import { hasSpatialAtlas, revealInSpatialAtlas } from "./interop/spatial-atlas-bridge";
+import { hasSpatialAtlas, onSpatialAtlasProvidersChanged, revealInSpatialAtlas } from "./interop/spatial-atlas-bridge";
 import { hasNotestrand, openNotestrandCapture } from "./interop/notestrand-bridge";
 import { t } from "./i18n";
 
@@ -29,6 +25,7 @@ export default class CanvasFreeformPlugin extends Plugin implements CanvasFreefo
   private navTimers = new Map<WorkspaceLeaf, number>();
   private unpatchEdges: (() => void) | null = null;
   private creatingCanvas = false;
+  private returnToAtlasRegistered = false;
   private readonly scope = createLifecycleScope();
 
   async onload(): Promise<void> {
@@ -61,6 +58,10 @@ export default class CanvasFreeformPlugin extends Plugin implements CanvasFreefo
     this.registerEvent(this.app.workspace.on("layout-change", () => this.attachAll()));
     this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.attachAll()));
     this.registerEvent(this.app.workspace.on("file-open", () => this.attachAll()));
+    this.registerEvent(onSpatialAtlasProvidersChanged(this.app, () => {
+      this.ensureReturnToAtlasCommand();
+      this.forEachController((c) => c.syncAtlasAvailability());
+    }));
     this.registerEvent(this.app.vault.on("rename", (f: TAbstractFile, old: string) => {
       if (old in this.scenes) {
         this.scenes = renameScenePath(this.scenes, old, f.path);
@@ -98,16 +99,7 @@ export default class CanvasFreeformPlugin extends Plugin implements CanvasFreefo
     this.app.workspace.onLayoutReady(() => {
       if (!this.scope.isCurrent(generation)) return;
       this.attachAll();
-      if (!this.hasSpatialAtlas()) return;
-      this.addCommand({
-        id: "return-to-atlas",
-        name: t("openCanvasInAtlas"),
-        checkCallback: (checking) => {
-          const ctl = this.activeController();
-          if (!ctl?.view.file) return false;
-          return checking ? this.hasSpatialAtlas() : ctl.onReturnToAtlas();
-        },
-      });
+      this.ensureReturnToAtlasCommand();
     });
     this.addCommand({ id: "add-sticky", name: t("sticky"), checkCallback: withCtl((c) => c.addSticky()) });
     this.addCommand({ id: "draw", name: t("draw"), checkCallback: withCtl((c) => void c.enterDraw()) });
@@ -128,10 +120,23 @@ export default class CanvasFreeformPlugin extends Plugin implements CanvasFreefo
 
   onunload(): void {
     this.scope.dispose();
+    this.returnToAtlasRegistered = false;
     for (const c of this.controllers.values()) c.destroy();
     this.controllers.clear();
     this.unpatchEdges?.();
     this.unpatchEdges = null;
+  }
+
+  private ensureReturnToAtlasCommand(): void {
+    if (this.returnToAtlasRegistered || !this.hasSpatialAtlas()) return;
+    this.returnToAtlasRegistered = true;
+    this.addCommand({
+      id: "return-to-atlas", name: t("openCanvasInAtlas"),
+      checkCallback: (checking) => {
+        const ctl = this.activeController();
+        return ctl?.view.file ? (checking ? this.hasSpatialAtlas() : ctl.onReturnToAtlas()) : false;
+      },
+    });
   }
 
   private cancelLeafNavigation(leaf: WorkspaceLeaf): void {
@@ -160,6 +165,10 @@ export default class CanvasFreeformPlugin extends Plugin implements CanvasFreefo
         ? (rawNode as { file?: unknown }).file
         : undefined;
       if (!(file instanceof TFile) || file.extension !== "md") return;
+      const summarySettings = resolveSummarySettings(this.settings);
+      if (summarySettings.summarySource !== "frontmatter") return;
+      const fm = this.app.metadataCache.getFileCache(file)?.frontmatter as Record<string, unknown> | undefined;
+      if (!resolveFrontmatterSummary(fm, summarySettings).editable) return;
       menu.addItem((item) =>
         item
           .setTitle(t("editSummary"))
@@ -167,7 +176,7 @@ export default class CanvasFreeformPlugin extends Plugin implements CanvasFreefo
           .onClick(() => {
             new SummaryEditModal(this.app, file, () => {
               this.forEachController((c) => c.refreshSummaryCards(file.path));
-            }, this.scope).open();
+            }, this.scope, this.settings).open();
           }),
       );
     }));
@@ -232,9 +241,7 @@ export default class CanvasFreeformPlugin extends Plugin implements CanvasFreefo
     for (const ctl of this.controllers.values()) for (const e of ctl.canvas.edges.values()) if (e.unknownData?.cpPath) e.render();
   }
 
-  getScenes(path: string): Scene[] {
-    return this.scenes[path] ?? [];
-  }
+  getScenes(path: string): Scene[] { return this.scenes[path] ?? []; }
 
   setScenes(path: string, list: Scene[]): void {
     if (list.length) this.scenes[path] = list;
@@ -242,25 +249,10 @@ export default class CanvasFreeformPlugin extends Plugin implements CanvasFreefo
     void this.persist();
   }
 
-  /** Cross-plugin bridge: check if Spatial Atlas plugin is currently loaded. */
-  hasSpatialAtlas(): boolean {
-    return hasSpatialAtlas(this.app);
-  }
-
-  /** Cross-plugin bridge: jump to a note or canvas node inside Spatial Atlas. */
-  async revealInSpatialAtlas(path: string): Promise<boolean> {
-    return revealInSpatialAtlas(this.app, path);
-  }
-
-  /** Cross-plugin bridge: check if Notestrand plugin is currently loaded. */
-  hasNotestrand(): boolean {
-    return hasNotestrand(this.app);
-  }
-
-  /** Cross-plugin bridge: open Notestrand quick capture modal referencing a note or snippet. */
-  openNotestrandCapture(options?: NotestrandQuickCaptureOptions): boolean {
-    return openNotestrandCapture(this.app, options);
-  }
+  hasSpatialAtlas(): boolean { return hasSpatialAtlas(this.app); }
+  revealInSpatialAtlas(path: string): Promise<boolean> { return revealInSpatialAtlas(this.app, path); }
+  hasNotestrand(): boolean { return hasNotestrand(this.app); }
+  openNotestrandCapture(options?: NotestrandQuickCaptureOptions): boolean { return openNotestrandCapture(this.app, options); }
 
   private async openOrRevealCanvasLeaf(file: TFile): Promise<WorkspaceLeaf> {
     const existing = this.app.workspace.getLeavesOfType("canvas").find((leaf) => {

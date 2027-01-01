@@ -232,6 +232,7 @@ export class Controller implements GestureHost, DrawControllerHost {
   stepScene(dir: 1 | -1): void { this.sceneBar.stepScene(dir); }
   refreshSummaryCards(filePath?: string): void { this.summaryCards.bumpMetadataVersion(filePath); this.summaryCards.sync(); }
   scheduleSummaryCards(...paths: string[]): void { this.summaryCards.scheduleRefresh(...paths); }
+  syncAtlasAvailability(): void { this.breadcrumb.sync(this.searchBar.isOpen); }
 
   async enterDraw(node?: CanvasNode): Promise<void> {
     if (!this.scope.isAlive() || this.drawLoad || this.draw || this.canvas.readonly) return;
