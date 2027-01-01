@@ -9,6 +9,7 @@ import { Canvas, CanvasEdge, CanvasNode, isGroup } from "../canvas-types";
 import { Point, distance } from "../core/geometry";
 import { resolveDragSlop, resolveTapAction, shouldInterceptPointer } from "../core/gesture-policy";
 import { createGestureSession, PanSession, type GestureSession, type GestureSessionHost, type GestureTarget } from "./gesture-sessions";
+import { targetElement } from "./dom";
 import { INTERACTIVE_SEL, KeyboardShortcuts, type KeyboardHost } from "./keyboard-shortcuts";
 import { WheelCoalescer } from "./wheel-coalescer";
 
@@ -107,12 +108,13 @@ export class Gestures {
   };
 
   private isInsideScrollableCard(target: EventTarget | null): boolean {
-    if (!(target instanceof Element)) return false;
-    const node = nodeFromTarget(this.canvas, target);
+    const el = targetElement(target);
+    if (!el) return false;
+    const node = nodeFromTarget(this.canvas, el);
     if (!node) return false;
     if (node.isEditing) return true;
     if (!node.nodeEl.hasClass("is-focused") && !this.canvas.selection.has(node)) return false;
-    const scroller = target.closest<HTMLElement>(".markdown-preview-view, .cm-scroller, .canvas-node-content");
+    const scroller = el.closest<HTMLElement>(".markdown-preview-view, .cm-scroller, .canvas-node-content");
     return !!scroller && (scroller.scrollHeight > scroller.clientHeight + 2 || scroller.scrollWidth > scroller.clientWidth + 2);
   }
 
@@ -143,7 +145,7 @@ export class Gestures {
   };
 
   private shouldHandle(ev: PointerEvent, target: GestureTarget): boolean {
-    const el = ev.target instanceof Element ? ev.target : null;
+    const el = targetElement(ev.target);
     const node = nodeFromTarget(this.canvas, el);
     if (ev.pointerType === "mouse" && ev.button === 0 && this.host.isXCutHeld() && !this.host.layoutLocked() && !this.canvas.readonly && !el?.closest(INTERACTIVE_SEL)) {
       return true;

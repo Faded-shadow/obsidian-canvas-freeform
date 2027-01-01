@@ -13,6 +13,7 @@ import { t } from "./i18n";
 import type { CanvasFreeformHost } from "./plugin-contract";
 import { AtlasBreadcrumb } from "./ui/atlas-breadcrumb";
 import { CanvasFeedback } from "./ui/canvas-feedback";
+import { targetElement } from "./ui/dom";
 import { DrawMode, isSvgFile, type DrawControllerHost } from "./ui/draw-mode";
 import { Gestures, type GestureHost } from "./ui/gestures";
 import { MainToolbar, type InsertActionKind } from "./ui/main-toolbar";
@@ -275,7 +276,7 @@ export class Controller implements GestureHost, DrawControllerHost {
 
   private readonly onPasteOutline = (ev: ClipboardEvent): void => {
     if (this.canvas.readonly || this.isLayoutLocked || !this.canvas.wrapperEl.closest(".workspace-leaf.mod-active")) return;
-    const target = ev.target instanceof Element ? ev.target : null;
+    const target = targetElement(ev.target);
     if (target?.closest("input, textarea, select, [contenteditable=true]")) return;
     if ([...this.canvas.nodes.values()].some((n) => n.isEditing)) return;
     const items = parseMarkdownOutline(ev.clipboardData?.getData("text/plain") ?? "");

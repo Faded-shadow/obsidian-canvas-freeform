@@ -40,6 +40,12 @@ export function iconButton(parent: HTMLElement, o: ButtonOptions): HTMLButtonEle
 
 export const divider = (parent: HTMLElement): HTMLElement => parent.createDiv({ cls: "cp-divider" });
 
+/** Cross-window-safe EventTarget -> Element narrowing (works in popouts and all Obsidian versions). */
+export function targetElement(target: EventTarget | null): Element | null {
+  if (!target || typeof target !== "object") return null;
+  return typeof (target as { closest?: unknown }).closest === "function" ? (target as Element) : null;
+}
+
 /** Small floating panel anchored to a button inside the plugin's overlay root. */
 export class Popover {
   readonly el: HTMLElement;

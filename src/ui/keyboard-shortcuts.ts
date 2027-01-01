@@ -1,4 +1,5 @@
 import type { Canvas } from "../canvas-types";
+import { targetElement } from "./dom";
 import type { ToolMode } from "../core/gesture-policy";
 
 export const INTERACTIVE_SEL = "input, textarea, select, [contenteditable=true], .canvas-path-label-wrapper.is-editing";
@@ -55,7 +56,7 @@ export class KeyboardShortcuts {
   private onKeyDown = (ev: KeyboardEvent) => {
     const { canvas } = this.host;
     if (!canvas.wrapperEl.closest(".workspace-leaf.mod-active")) return;
-    const target = ev.target instanceof Element ? ev.target : null;
+    const target = targetElement(ev.target);
     const mod = ev.ctrlKey || ev.metaKey;
 
     if (mod && ev.key.toLowerCase() === "f" && !ev.altKey) {

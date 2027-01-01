@@ -100,8 +100,8 @@ export class SelectionBar {
     if (!c.selection.size) return "";
     const parts = [...c.selection].map((e) =>
       isEdge(e)
-        ? `e:${e.id}:${e.color}:${e.unknownData?.cpPath ?? ""}:${e.from.end}${e.to.end}`
-        : `n:${e.id}:${nodeType(e)}:${e.color}:${isLocked(e)}:${e.unknownData?.cpShape ?? ""}`,
+        ? `e:${e.id}:${e.color}:${typeof e.unknownData?.cpPath === "string" ? e.unknownData.cpPath : ""}:${e.from.end}${e.to.end}`
+        : `n:${e.id}:${nodeType(e)}:${e.color}:${isLocked(e)}:${typeof e.unknownData?.cpShape === "string" ? e.unknownData.cpShape : ""}`,
     );
     return parts.sort().join("|");
   }
